@@ -1,138 +1,235 @@
 {% extends "base.html" %}
+{% block title %}Tu Carrito — TechStore{% endblock %}
 
 {% block content %}
-<div class="container">
-    <h1 class="mb-4">Tu Carrito de Compras</h1>
-
-    {% if carrito %}
-    <div class="table-responsive">
-        <table class="table">
-            <thead class="table-light">
-                <tr>
-                    <th>Producto</th>
-                    <th>Precio Unitario</th>
-                    <th>Cantidad</th>
-                    <th>Subtotal</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in carrito %}
-                <tr>
-                    <td>{{ item.nombre }}</td>
-                    <td>${{ "%.2f"|format(item.precio) }}</td>
-                    <td>
-                        <div class="d-flex align-items-center">
-                            <button type="button" class="btn btn-sm btn-outline-secondary decrementar"
-                                    data-producto-id="{{ item.id }}">-</button>
-                            <span class="mx-2 cantidad">{{ item.cantidad }}</span>
-                            <button type="button" class="btn btn-sm btn-outline-primary incrementar"
-                                    data-producto-id="{{ item.id }}">+</button>
-                        </div>
-                    </td>
-                    <td>${{ "%.2f"|format(item.precio * item.cantidad) }}</td>
-                    <td>
-                        <button type="button" class="btn btn-sm btn-danger eliminar"
-                                data-producto-id="{{ item.id }}">
-                            Eliminar
-                        </button>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-            <tfoot class="table-light">
-                <tr>
-                    <th colspan="3">Total:</th>
-                    <th colspan="2">${{ "%.2f"|format(total) }}</th>
-                </tr>
-            </tfoot>
-        </table>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Tu carrito de compras</h1>
+        <p class="ts-muted small mb-0">Ajusta cantidades, aplica un cupón o finaliza tu pedido.</p>
     </div>
-
-    <div class="d-flex justify-content-between mt-4">
-        <a href="{{ url_for('index') }}" class="btn btn-outline-primary">Continuar comprando</a>
-        <form method="POST" action="{{ url_for('checkout') }}">
-            <button type="submit" class="btn btn-success">Proceder al pago</button>
-        </form>
-    </div>
-    {% else %}
-    <div class="alert alert-info">Tu carrito está vacío</div>
-    <a href="{{ url_for('index') }}" class="btn btn-primary">Ir al catálogo</a>
-    {% endif %}
+    <a href="{{ url_for('index') }}" class="btn btn-ts-soft btn-sm px-3">
+        <i class="bi bi-arrow-left me-1"></i>Seguir comprando
+    </a>
 </div>
+
+{% if items %}
+<div class="row g-4" id="cartWrapper">
+    <!-- Lista de ítems -->
+    <div class="col-lg-8">
+        <div class="d-flex flex-column gap-3" id="cartItemsList">
+            {% for item in items %}
+            <div class="ts-panel p-3 d-flex flex-column flex-sm-row align-items-sm-center gap-3 cart-row"
+                 data-producto-id="{{ item.id }}">
+                <img src="{{ url_for('static', filename=item.imagen) }}"
+                     alt="{{ item.nombre }}" class="ts-thumb-lg mx-auto mx-sm-0">
+
+                <div class="flex-grow-1">
+                    <span class="ts-category-tag">{{ item.categoria }}</span>
+                    <h2 class="h6 fw-bold mb-1">{{ item.nombre }}</h2>
+                    <div class="small ts-muted">
+                        Unitario: ${{ "%.2f"|format(item.precio) }} · Stock: {{ item.stock }} uds.
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between justify-content-sm-end gap-3">
+                    <div class="ts-qty">
+                        <button type="button" class="js-qty-btn" data-accion="decrementar"
+                                data-producto-id="{{ item.id }}" aria-label="Disminuir">−</button>
+                        <span class="cantidad">{{ item.cantidad }}</span>
+                        <button type="button" class="js-qty-btn" data-accion="incrementar"
+                                data-producto-id="{{ item.id }}" aria-label="Aumentar">+</button>
+                    </div>
+
+                    <div class="text-end" style="min-width: 86px;">
+                        <div class="fw-bold item-subtotal">${{ "%.2f"|format(item.subtotal) }}</div>
+                    </div>
+
+                    <button type="button" class="btn btn-sm btn-outline-danger rounded-circle js-qty-btn"
+                            data-accion="eliminar" data-producto-id="{{ item.id }}"
+                            style="width: 34px; height: 34px;" title="Eliminar" aria-label="Eliminar">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Resumen -->
+    <div class="col-lg-4">
+        <div class="ts-panel p-4 position-sticky" style="top: 86px;">
+            <h2 class="h5 fw-bold mb-3">Resumen del pedido</h2>
+
+            <!-- Progreso envío gratis -->
+            <div class="ts-panel-soft p-3 mb-3">
+                <div class="small fw-semibold mb-2" id="freeShippingText">
+                    {% if faltante_envio_gratis <= 0 %}
+                        <i class="bi bi-truck text-success me-1"></i>¡Tienes <strong>envío gratis</strong>!
+                    {% else %}
+                        <i class="bi bi-truck me-1" style="color: var(--ts-primary);"></i>
+                        Te faltan <strong>${{ "%.2f"|format(faltante_envio_gratis) }}</strong> para envío gratis
+                    {% endif %}
+                </div>
+                <div class="progress" style="height: 6px; background: var(--ts-border);">
+                    <div id="freeShippingBar" class="progress-bar bg-success"
+                         style="width: {{ progreso_envio_gratis }}%;"></div>
+                </div>
+            </div>
+
+            <!-- Cupón -->
+            <form id="couponForm" class="mb-3">
+                <label class="form-label small fw-semibold mb-1" for="couponInput">Cupón de descuento</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" id="couponInput" class="form-control"
+                           value="{{ cupon }}" placeholder="Ej. PROMO10">
+                    <button type="submit" class="btn btn-ts-soft px-3">Aplicar</button>
+                </div>
+                <div class="form-text small ts-muted">Tip demo: usa <code>PROMO10</code> para 10% de descuento.</div>
+            </form>
+
+            <hr style="border-color: var(--ts-border);">
+
+            <div class="d-flex justify-content-between small mb-2">
+                <span class="ts-muted">Subtotal</span>
+                <strong id="summarySubtotal">${{ "%.2f"|format(subtotal) }}</strong>
+            </div>
+            <div class="d-flex justify-content-between small mb-2 {% if descuento <= 0 %}d-none{% endif %}" id="discountRow">
+                <span class="text-success">Descuento (<span id="discountCode">{{ cupon }}</span>)</span>
+                <strong class="text-success" id="summaryDiscount">-${{ "%.2f"|format(descuento) }}</strong>
+            </div>
+            <div class="d-flex justify-content-between small mb-3">
+                <span class="ts-muted">Envío</span>
+                <strong id="summaryShipping">
+                    {% if envio == 0 %}Gratis{% else %}${{ "%.2f"|format(envio) }}{% endif %}
+                </strong>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-baseline border-top pt-3 mb-4" style="border-color: var(--ts-border) !important;">
+                <span class="fw-bold">Total</span>
+                <span class="fs-4 fw-bold" id="summaryTotal">${{ "%.2f"|format(total) }}</span>
+            </div>
+
+            <form method="POST" action="{{ url_for('checkout') }}">
+                <button type="submit" class="btn btn-ts-primary w-100 py-2">
+                    <i class="bi bi-lock-fill me-1"></i>
+                    {% if current_user %}Finalizar compra{% else %}Ingresar y finalizar compra{% endif %}
+                </button>
+            </form>
+            {% if not current_user %}
+            <p class="small ts-muted text-center mt-2 mb-0">
+                Tu carrito se conserva al iniciar sesión como Cliente.
+            </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="ts-panel p-5 text-center">
+    <i class="bi bi-bag fs-1 ts-muted d-block mb-3"></i>
+    <h2 class="h4 fw-bold mb-2">Tu carrito está vacío</h2>
+    <p class="ts-muted mb-4">Agrega tus productos favoritos del catálogo para empezar.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-ts-primary px-4 py-2">Explorar catálogo</a>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    async function actualizarCarrito(productoId, accion, boton) {
-        try {
-            const response = await fetch('/actualizar_carrito', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    producto_id: productoId,
-                    accion: accion
-                })
-            });
+document.addEventListener("DOMContentLoaded", () => {
+    function syncSummary(data) {
+        const sub = document.getElementById("summarySubtotal");
+        const discRow = document.getElementById("discountRow");
+        const discCode = document.getElementById("discountCode");
+        const disc = document.getElementById("summaryDiscount");
+        const ship = document.getElementById("summaryShipping");
+        const total = document.getElementById("summaryTotal");
+        const bar = document.getElementById("freeShippingBar");
+        const text = document.getElementById("freeShippingText");
 
-            const data = await response.json();
-            if (!data.success) {
-                alert(data.error || 'Error al actualizar el carrito');
+        if (sub) sub.textContent = `$${Number(data.subtotal).toFixed(2)}`;
+        if (discRow && disc && discCode) {
+            if (Number(data.descuento) > 0) {
+                discRow.classList.remove("d-none");
+                discCode.textContent = data.cupon || "";
+                disc.textContent = `-$${Number(data.descuento).toFixed(2)}`;
+            } else {
+                discRow.classList.add("d-none");
+            }
+        }
+        if (ship) {
+            ship.textContent = Number(data.envio) === 0 ? "Gratis" : `$${Number(data.envio).toFixed(2)}`;
+        }
+        if (total) total.textContent = `$${Number(data.total).toFixed(2)}`;
+        if (bar) bar.style.width = `${data.progreso_envio_gratis}%`;
+        if (text) {
+            if (Number(data.faltante_envio_gratis) <= 0) {
+                text.innerHTML = '<i class="bi bi-truck text-success me-1"></i>¡Tienes <strong>envío gratis</strong>!';
+            } else {
+                text.innerHTML = `<i class="bi bi-truck me-1" style="color: var(--ts-primary);"></i>Te faltan <strong>$${Number(data.faltante_envio_gratis).toFixed(2)}</strong> para envío gratis`;
+            }
+        }
+        if (window.updateCartBadge) window.updateCartBadge(data.carrito_count);
+    }
+
+    document.addEventListener("click", async (e) => {
+        const btn = e.target.closest(".js-qty-btn");
+        if (!btn) return;
+        const productoId = parseInt(btn.dataset.productoId, 10);
+        const accion = btn.dataset.accion;
+
+        if (accion === "eliminar" && !confirm("¿Eliminar este producto del carrito?")) {
+            return;
+        }
+
+        try {
+            const resp = await fetch("/actualizar_carrito", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ producto_id: productoId, accion }),
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.success) {
+                window.showToast(data.error || "No se pudo actualizar el carrito.", "warning");
                 return;
             }
-
-            const navLink = document.querySelector('.nav-link[href="/carrito"]');
-            if (navLink) {
-                navLink.textContent = `Carrito (${data.carrito_count})`;
-            }
-
-            const fila = boton.closest('tr');
-            const cantidadActual = parseInt(fila.querySelector('.cantidad').textContent, 10);
-
-            if (accion === 'eliminar' || (accion === 'decrementar' && cantidadActual === 1) || data.carrito_count === 0) {
+            if (data.carrito_count === 0 || data.item_cantidad === 0) {
                 window.location.reload();
                 return;
             }
-
-            const cantidadSpan = fila.querySelector('.cantidad');
-            const precio = parseFloat(fila.querySelector('td:nth-child(2)').textContent.replace('$', ''));
-            const nuevaCantidad = accion === 'incrementar' ? cantidadActual + 1 : cantidadActual - 1;
-
-            cantidadSpan.textContent = nuevaCantidad;
-            fila.querySelector('td:nth-child(4)').textContent = '$' + (precio * nuevaCantidad).toFixed(2);
-            document.querySelector('tfoot th:last-child').textContent = '$' + data.total.toFixed(2);
-        } catch (error) {
-            console.error('Error al actualizar el carrito:', error);
-            alert('Error al actualizar el carrito');
-        }
-    }
-
-    document.addEventListener('click', function(e) {
-        const incBtn = e.target.closest('.incrementar');
-        if (incBtn) {
-            e.preventDefault();
-            actualizarCarrito(parseInt(incBtn.dataset.productoId, 10), 'incrementar', incBtn);
-            return;
-        }
-
-        const decBtn = e.target.closest('.decrementar');
-        if (decBtn) {
-            e.preventDefault();
-            actualizarCarrito(parseInt(decBtn.dataset.productoId, 10), 'decrementar', decBtn);
-            return;
-        }
-
-        const delBtn = e.target.closest('.eliminar');
-        if (delBtn) {
-            e.preventDefault();
-            if (confirm('¿Eliminar producto del carrito?')) {
-                actualizarCarrito(parseInt(delBtn.dataset.productoId, 10), 'eliminar', delBtn);
+            const row = btn.closest(".cart-row");
+            if (row) {
+                row.querySelector(".cantidad").textContent = data.item_cantidad;
+                row.querySelector(".item-subtotal").textContent = `$${Number(data.item_subtotal).toFixed(2)}`;
             }
+            syncSummary(data);
+        } catch (_err) {
+            window.showToast("Error al actualizar el carrito.", "danger");
         }
     });
+
+    const couponForm = document.getElementById("couponForm");
+    if (couponForm) {
+        couponForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const cupon = document.getElementById("couponInput").value.trim();
+            try {
+                const resp = await fetch("/api/carrito/cupon", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ cupon }),
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.success) {
+                    window.showToast(data.error || "Cupón inválido.", "warning");
+                    return;
+                }
+                syncSummary(data);
+                window.showToast(data.mensaje, "success");
+            } catch (_err) {
+                window.showToast("No se pudo validar el cupón.", "danger");
+            }
+        });
+    }
 });
 </script>
 {% endblock %}

@@ -1,40 +1,179 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="container">
-    <h1 class="mb-4">Catálogo de Productos</h1>
-    
-   <!-- Filtro por categorías -->
-<div class="mb-4">
-    <div class="btn-group" role="group">
-        <a href="/" class="btn btn-outline-primary {% if not categoria_seleccionada %}active{% endif %}">Todos</a>
-        {% for categoria in categorias %}
-        <a href="{{ url_for('filtrar_por_categoria', nombre_categoria=categoria) }}" 
-           class="btn btn-outline-primary {% if categoria == categoria_seleccionada %}active{% endif %}">
-            {{ categoria }}
-        </a>
-        {% endfor %}
+{% if current_user and current_user.rol == 'admin' %}
+<div class="ts-admin-banner d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div class="d-flex align-items-center gap-2 small">
+        <i class="bi bi-shield-lock-fill text-warning fs-5"></i>
+        <span><strong>Modo Administrador activo:</strong> puedes editar o agregar productos, pero las compras están reservadas para cuentas <strong>Cliente</strong>.</span>
     </div>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-sm btn-warning fw-semibold">
+        <i class="bi bi-speedometer2 me-1"></i>Ir al Panel Admin
+    </a>
 </div>
+{% endif %}
 
-    <div class="row">
-        {% for producto in productos %}
-        <div class="col-md-4 col-lg-3 mb-4">
-            <div class="card h-100">
-                <img src="{{ url_for('static', filename='images/' + producto.imagen) }}" 
-                     class="card-img-top" alt="{{ producto.nombre }}">
-                <div class="card-body d-flex flex-column">
-                    <h5 class="card-title">{{ producto.nombre }}</h5>
-                    <p class="card-text">{{ producto.categoria }}</p>
-                    <p class="card-price">${{ "%.2f"|format(producto.precio) }}</p>
-                    <div class="mt-auto">
-                        <a href="{{ url_for('agregar_al_carrito', producto_id=producto.id) }}" 
-                           class="btn btn-primary w-100">Agregar al carrito</a>
+<!-- Hero compacto -->
+<section class="ts-hero mb-4">
+    <div class="row g-4 align-items-center">
+        <div class="col-lg-8">
+            <span class="ts-eyebrow mb-2">
+                <i class="bi bi-stars"></i> Catálogo Tech 2026
+            </span>
+            <h1 class="ts-hero-title mb-2">
+                Tecnología esencial, <span style="color: var(--ts-primary);">stock en tiempo real</span> y compra fluida.
+            </h1>
+            <p class="ts-muted mb-0">
+                Explora productos por categoría, busca al instante o ingresa con rol <strong>Admin</strong> para gestionar inventario y pedidos.
+                Usa el cupón <code>PROMO10</code> en tu carrito para 10% de descuento.
+            </p>
+        </div>
+        <div class="col-lg-4">
+            <div class="row g-2">
+                <div class="col-4">
+                    <div class="ts-hero-stat">
+                        <strong>{{ productos|length }}</strong>
+                        <span>Productos</span>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="ts-hero-stat">
+                        <strong>24h</strong>
+                        <span>Envío rápido</span>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="ts-hero-stat">
+                        <strong>10%</strong>
+                        <span>PROMO10</span>
                     </div>
                 </div>
             </div>
         </div>
+    </div>
+</section>
+
+<!-- Barra de categorías y ordenamiento -->
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('index', q=q if q else None, orden=orden if orden != 'relevancia' else None) }}"
+           class="ts-pill {% if not categoria_seleccionada %}active{% endif %}">
+            Todos
+        </a>
+        {% for categoria in categorias %}
+        <a href="{{ url_for('filtrar_por_categoria', nombre_categoria=categoria, q=q if q else None, orden=orden if orden != 'relevancia' else None) }}"
+           class="ts-pill {% if categoria == categoria_seleccionada %}active{% endif %}">
+            {{ categoria }}
+        </a>
         {% endfor %}
     </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <span class="small ts-muted text-nowrap">{{ productos|length }} resultado(s)</span>
+        <form method="GET" action="{{ url_for('filtrar_por_categoria', nombre_categoria=categoria_seleccionada) if categoria_seleccionada else url_for('index') }}">
+            {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+            <select name="orden" class="form-select ts-select" onchange="this.form.submit()" aria-label="Ordenar productos">
+                <option value="relevancia" {% if orden == 'relevancia' %}selected{% endif %}>Relevancia</option>
+                <option value="precio_asc" {% if orden == 'precio_asc' %}selected{% endif %}>Menor precio</option>
+                <option value="precio_desc" {% if orden == 'precio_desc' %}selected{% endif %}>Mayor precio</option>
+                <option value="rating" {% if orden == 'rating' %}selected{% endif %}>Mejor valorados</option>
+            </select>
+        </form>
+    </div>
 </div>
+
+{% if q %}
+<div class="mb-3 small d-flex align-items-center gap-2">
+    <span class="ts-muted">Resultados para: <strong style="color: var(--ts-text);">"{{ q }}"</strong></span>
+    <a href="{{ url_for('index') }}" class="text-decoration-none" style="color: var(--ts-primary);">
+        <i class="bi bi-x-circle"></i> Limpiar búsqueda
+    </a>
+</div>
+{% endif %}
+
+<!-- Grid de productos -->
+{% if productos %}
+<div class="row g-4">
+    {% for producto in productos %}
+    <div class="col-sm-6 col-lg-4 col-xl-3">
+        <article class="ts-card">
+            <div class="ts-card-media js-quick-view" data-producto-id="{{ producto.id }}" title="Ver detalles de {{ producto.nombre }}">
+                <div class="ts-badge-stack">
+                    {% if producto.badge %}
+                        {% set badge_cls = 'ts-badge-oferta' if producto.badge == 'Oferta' else ('ts-badge-nuevo' if producto.badge == 'Nuevo' else 'ts-badge-mas-vendido') %}
+                        <span class="ts-badge {{ badge_cls }}">{{ producto.badge }}</span>
+                    {% endif %}
+                    {% if producto.precio_anterior and producto.precio_anterior > producto.precio %}
+                        {% set pct = (((producto.precio_anterior - producto.precio) / producto.precio_anterior) * 100)|round|int %}
+                        <span class="ts-badge ts-badge-descuento">-{{ pct }}%</span>
+                    {% endif %}
+                </div>
+                <img src="{{ url_for('static', filename=producto.imagen) }}" alt="{{ producto.nombre }}" loading="lazy">
+            </div>
+
+            <div class="p-3 d-flex flex-column flex-grow-1">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="ts-category-tag">{{ producto.categoria }}</span>
+                    <span class="ts-stars"><i class="bi bi-star-fill"></i> {{ "%.1f"|format(producto.rating) }}</span>
+                </div>
+
+                <h2 class="ts-card-title">{{ producto.nombre }}</h2>
+                <p class="ts-card-desc">{{ producto.descripcion }}</p>
+
+                <div class="mt-auto">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <span class="ts-price">${{ "%.2f"|format(producto.precio) }}</span>
+                            {% if producto.precio_anterior %}
+                                <span class="ts-price-old">${{ "%.2f"|format(producto.precio_anterior) }}</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        {% if producto.stock <= 0 %}
+                            <span class="ts-stock-pill ts-stock-out"><i class="bi bi-x-circle-fill"></i> Agotado</span>
+                        {% elif producto.stock <= 5 %}
+                            <span class="ts-stock-pill ts-stock-low"><i class="bi bi-exclamation-circle-fill"></i> Últimas {{ producto.stock }} uds.</span>
+                        {% else %}
+                            <span class="ts-stock-pill ts-stock-ok"><i class="bi bi-check-circle-fill"></i> En stock ({{ producto.stock }})</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        {% if current_user and current_user.rol == 'admin' %}
+                            <a href="{{ url_for('admin_editar_producto', producto_id=producto.id) }}"
+                               class="btn btn-ts-primary btn-sm flex-grow-1 py-2">
+                                <i class="bi bi-pencil-square me-1"></i> Editar
+                            </a>
+                        {% elif producto.stock <= 0 %}
+                            <button type="button" class="btn btn-secondary btn-sm flex-grow-1 py-2" disabled>
+                                Agotado
+                            </button>
+                        {% else %}
+                            <a href="{{ url_for('agregar_al_carrito', producto_id=producto.id) }}"
+                               data-producto-id="{{ producto.id }}"
+                               class="btn btn-ts-primary btn-sm flex-grow-1 py-2 js-add-cart">
+                                <i class="bi bi-bag-plus me-1"></i> Agregar
+                            </a>
+                        {% endif %}
+                        <button type="button" class="btn btn-ts-soft btn-sm px-3 js-quick-view"
+                                data-producto-id="{{ producto.id }}" title="Vista rápida" aria-label="Vista rápida">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </article>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="ts-panel p-5 text-center">
+    <i class="bi bi-search fs-1 ts-muted d-block mb-3"></i>
+    <h4 class="fw-bold mb-2">No encontramos productos</h4>
+    <p class="ts-muted mb-3">Prueba con otra palabra clave o explora todas las categorías disponibles.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-ts-primary px-4">Ver todo el catálogo</a>
+</div>
+{% endif %}
 {% endblock %}

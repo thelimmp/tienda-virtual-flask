@@ -9,6 +9,15 @@ __pycache__/
 venv/
 env/
 
+# SQLite / instance data
+instance/
+*.db
+*.sqlite3
+
+# Uploaded product images (runtime)
+static/uploads/*
+!static/uploads/.gitkeep
+
 # Testing / tooling
 .pytest_cache/
 .coverage

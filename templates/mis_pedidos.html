@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Mis pedidos — TechStore{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Mis pedidos</h1>
+        <p class="ts-muted small mb-0">Historial y estado de tus compras realizadas en TechStore.</p>
+    </div>
+    <a href="{{ url_for('index') }}" class="btn btn-ts-soft btn-sm px-3">
+        <i class="bi bi-bag me-1"></i>Volver a la tienda
+    </a>
+</div>
+
+{% if pedidos %}
+<div class="d-flex flex-column gap-3">
+    {% for pedido in pedidos %}
+    <div class="ts-panel p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom"
+             style="border-color: var(--ts-border) !important;">
+            <div>
+                <div class="fw-bold">Pedido <code>{{ pedido.codigo }}</code></div>
+                <div class="small ts-muted">{{ pedido.creado_en }}</div>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                {% set status_cls = 'bg-success' if pedido.estado == 'Entregado' else ('bg-info text-dark' if pedido.estado == 'Enviado' else 'bg-primary') %}
+                <span class="badge rounded-pill {{ status_cls }} px-3 py-2">{{ pedido.estado }}</span>
+                <span class="fs-5 fw-bold">${{ "%.2f"|format(pedido.total) }}</span>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm ts-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th class="text-end">Precio unit.</th>
+                        <th class="text-center">Cantidad</th>
+                        <th class="text-end">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in pedido['items'] %}
+                    <tr>
+                        <td>{{ item.nombre_producto }}</td>
+                        <td class="text-end">${{ "%.2f"|format(item.precio_unitario) }}</td>
+                        <td class="text-center">{{ item.cantidad }}</td>
+                        <td class="text-end fw-semibold">${{ "%.2f"|format(item.precio_unitario * item.cantidad) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-end gap-3 small ts-muted mt-3 pt-2 border-top"
+             style="border-color: var(--ts-border) !important;">
+            <span>Subtotal: ${{ "%.2f"|format(pedido.subtotal) }}</span>
+            {% if pedido.descuento > 0 %}
+                <span class="text-success">Cupón {{ pedido.cupon }}: -${{ "%.2f"|format(pedido.descuento) }}</span>
+            {% endif %}
+            <span>Envío: {% if pedido.envio == 0 %}Gratis{% else %}${{ "%.2f"|format(pedido.envio) }}{% endif %}</span>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="ts-panel p-5 text-center">
+    <i class="bi bi-box-seam fs-1 ts-muted d-block mb-3"></i>
+    <h2 class="h4 fw-bold mb-2">Aún no tienes pedidos</h2>
+    <p class="ts-muted mb-4">Cuando completes tu primera compra aparecerá aquí con su código y estado.</p>
+    <a href="{{ url_for('index') }}" class="btn btn-ts-primary px-4">Explorar catálogo</a>
+</div>
+{% endif %}
+{% endblock %}
